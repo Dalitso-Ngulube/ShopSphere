@@ -1,4 +1,3 @@
-from django.conf import settings
 from django.core.exceptions import FieldDoesNotExist
 from django.db import migrations, models
 
@@ -7,8 +6,7 @@ BATCH_SIZE = 500
 
 def copy_actor_ids_forward(apps, schema_editor):
     AuditLog = apps.get_model("audit", "AuditLog")
-    User = apps.get_model(*settings.AUTH_USER_MODEL.split("."))
-
+    User = apps.get_model("accounts", "User")
     database = schema_editor.connection.alias
     batch_size = 500
 
@@ -65,7 +63,7 @@ def copy_actor_ids_forward(apps, schema_editor):
 
 def restore_actor_ids_backward(apps, schema_editor):
     AuditLog = apps.get_model("audit", "AuditLog")
-    User = apps.get_model(*settings.AUTH_USER_MODEL.split("."))
+    User = apps.get_model("accounts", "User")
     db_alias = schema_editor.connection.alias
 
     batch = []
@@ -109,7 +107,7 @@ def restore_batch(AuditLog, User, batch, db_alias):
 
 class Migration(migrations.Migration):
     dependencies = [
-        migrations.swappable_dependency(settings.AUTH_USER_MODEL),
+        ("accounts", "0001_initial"),
         ("audit", "0001_initial"),
     ]
 

@@ -10,7 +10,6 @@ class AuditLogImmutabilityTests(TestCase):
         self.User = get_user_model()
 
         self.actor = self.User.objects.create_user(
-            username="audit-actor",
             email="actor@example.com",
         )
 
