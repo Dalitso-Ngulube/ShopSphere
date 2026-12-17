@@ -83,3 +83,58 @@ class User(AbstractBaseUser, PermissionsMixin):
     @property
     def is_email_verified(self):
         return self.email_verified_at is not None
+
+
+class EmailVerificationToken(models.Model):
+    id = models.UUIDField(
+        primary_key=True,
+        default=uuid.uuid4,
+        editable=False,
+    )
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="email_verification_tokens",
+    )
+
+    token_digest = models.CharField(
+        max_length=64,
+        unique=True,
+    )
+
+    expires_at = models.DateTimeField()
+
+    consumed_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+    )
+
+    class Meta:
+        db_table = "accounts_email_verification_token"
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(
+                fields=["user", "consumed_at"],
+                name="acct_emailv_user_used_idx",
+            ),
+            models.Index(
+                fields=["expires_at"],
+                name="acct_emailv_expiry_idx",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Email verification token for {self.user_id}"
+
+    @property
+    def is_expired(self):
+        return timezone.now() >= self.expires_at
+
+    @property
+    def is_consumed(self):
+        return self.consumed_at is not None
