@@ -18,6 +18,7 @@ from apps.accounts.services.registration import (
 class EmailVerificationView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_scope = "email_verification"
 
     def post(self, request):
         serializer = EmailVerificationSerializer(data=request.data)
@@ -40,6 +41,7 @@ class EmailVerificationView(APIView):
 class RegistrationView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_scope = "registration"
 
     def post(self, request):
         serializer = RegistrationSerializer(data=request.data)

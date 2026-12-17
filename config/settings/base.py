@@ -20,6 +20,7 @@ ALLOWED_HOSTS = []
 
 INSTALLED_APPS = [
     "rest_framework",
+    "rest_framework_simplejwt.token_blacklist",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -104,3 +105,34 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 DEFAULT_FROM_EMAIL = "noreply@shopsphere.local"
 EMAIL_VERIFICATION_TOKEN_TTL = 60 * 60 * 24
+
+# Login throttling
+LOGIN_THROTTLE_WINDOW_SECONDS = 15 * 60
+LOGIN_THROTTLE_EMAIL_MAX_ATTEMPTS = 5
+LOGIN_THROTTLE_IP_MAX_ATTEMPTS = 20
+LOGIN_THROTTLE_EMAIL_LOCKOUT_SECONDS = 15 * 60
+LOGIN_THROTTLE_IP_LOCKOUT_SECONDS = 15 * 60
+
+# Dedicated HMAC key for hashing login throttle identifiers.
+# Environment-specific settings must provide the actual value.
+LOGIN_THROTTLE_HASH_KEY = ""
+
+# Default cache configuration.
+# Environment-specific settings may override this backend.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "shopsphere-default-cache",
+    }
+}
+
+# API throttling.
+REST_FRAMEWORK = {
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.ScopedRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "registration": "5/hour",
+        "email_verification": "10/hour",
+    },
+}

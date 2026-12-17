@@ -3,6 +3,10 @@ from .base import *  # noqa: F403
 
 SECRET_KEY = base.env("DJANGO_SECRET_KEY")
 
+LOGIN_THROTTLE_HASH_KEY = base.env(
+    "LOGIN_THROTTLE_HASH_KEY",
+    default="shopsphere-development-only-throttle-key-do-not-use-in-production",
+)
 DEBUG = True
 
 ALLOWED_HOSTS = [
@@ -24,3 +28,15 @@ DATABASES = {
 
 
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+
+# Development Redis cache.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": base.env(
+            "REDIS_URL",
+            default="redis://127.0.0.1:6379/1",
+        ),
+        "KEY_PREFIX": "shopsphere",
+    }
+}

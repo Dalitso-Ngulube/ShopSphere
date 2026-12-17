@@ -103,9 +103,7 @@ def test_consumed_token_is_rejected(
 ):
     raw_token = issue_email_verification_token(inactive_user)
 
-    EmailVerificationToken.objects.filter(user=inactive_user).update(
-        consumed_at=timezone.now()
-    )
+    EmailVerificationToken.objects.filter(user=inactive_user).update(consumed_at=timezone.now())
 
     response = api_client.post(
         verification_url,
@@ -118,6 +116,8 @@ def test_consumed_token_is_rejected(
     assert response.status_code == 400
     assert inactive_user.is_active is False
     assert inactive_user.email_verified_at is None
+
+
 @pytest.mark.django_db
 @pytest.mark.parametrize(
     "payload",

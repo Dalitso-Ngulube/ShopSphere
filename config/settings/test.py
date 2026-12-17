@@ -2,7 +2,7 @@ from . import base
 from .base import *  # noqa: F403
 
 SECRET_KEY = "test-insecure-secret-key-for-local-pytest-only"
-
+LOGIN_THROTTLE_HASH_KEY = "test-only-login-throttle-hash-key-not-for-production"
 DEBUG = False
 
 ALLOWED_HOSTS = [
@@ -28,3 +28,11 @@ DATABASES = {
 
 
 EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+
+# Isolated cache for automated tests.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "shopsphere-test-cache",
+    }
+}

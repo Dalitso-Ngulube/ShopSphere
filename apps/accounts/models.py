@@ -3,6 +3,7 @@ import uuid
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.models import PermissionsMixin
 from django.db import models
+from django.db.models import Q
 from django.db.models.functions import Lower
 from django.utils import timezone
 
@@ -138,3 +139,95 @@ class EmailVerificationToken(models.Model):
     @property
     def is_consumed(self):
         return self.consumed_at is not None
+
+
+class LoginThrottle(models.Model):
+    class Scope(models.TextChoices):
+        EMAIL = "email", "Email"
+        IP = "ip", "IP address"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    scope = models.CharField(max_length=10, choices=Scope.choices)
+    key_digest = models.CharField(max_length=64)
+    failed_attempts = models.PositiveIntegerField(default=0)
+    window_started_at = models.DateTimeField()
+    locked_until = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "accounts_login_throttle"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["scope", "key_digest"],
+                name="acct_login_throttle_scope_key_uniq",
+            ),
+            models.CheckConstraint(
+                condition=Q(failed_attempts__gte=0),
+                name="acct_login_throttle_attempts_nonneg",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["scope", "locked_until"],
+                name="acct_login_throttle_lock_idx",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Login throttle ({self.scope})"
+
+
+class RefreshTokenSession(models.Model):
+    id = models.UUIDField(
+        primary_key=True,
+        default=uuid.uuid4,
+        editable=False,
+    )
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="refresh_token_sessions",
+        db_index=False,
+    )
+
+    family_id = models.UUIDField()
+
+    jti = models.CharField(
+        max_length=255,
+        unique=True,
+    )
+
+    expires_at = models.DateTimeField()
+
+    revoked_at = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    replaced_by_jti = models.CharField(  # noqa: DJ001
+        max_length=255,
+        null=True,
+        blank=True,
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+    )
+
+    class Meta:
+        db_table = "accounts_refresh_token_session"
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(
+                fields=["family_id", "revoked_at"],
+                name="acct_refresh_family_rev_idx",
+            ),
+            models.Index(
+                fields=["user", "created_at"],
+                name="acct_refresh_user_created_idx",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Refresh token session for {self.user_id}"
