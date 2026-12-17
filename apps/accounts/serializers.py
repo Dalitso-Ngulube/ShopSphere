@@ -20,3 +20,11 @@ class RegistrationSerializer(serializers.Serializer):
         allow_blank=True,
         default="",
     )
+
+
+class EmailVerificationSerializer(serializers.Serializer):
+    token = serializers.CharField(
+        write_only=True,
+        trim_whitespace=True,
+        max_length=128,
+    )
