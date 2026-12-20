@@ -28,3 +28,12 @@ class EmailVerificationSerializer(serializers.Serializer):
         trim_whitespace=True,
         max_length=128,
     )
+
+
+class LoginSerializer(serializers.Serializer):
+    email = serializers.EmailField(max_length=254)
+    password = serializers.CharField(
+        write_only=True,
+        trim_whitespace=False,
+        style={"input_type": "password"},
+    )

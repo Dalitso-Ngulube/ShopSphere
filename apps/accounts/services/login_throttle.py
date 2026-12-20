@@ -149,3 +149,26 @@ def record_failed_login(email: str, ip_address: str) -> None:
                 "updated_at",
             ]
         )
+
+
+@transaction.atomic
+def clear_login_throttle(email: str, ip_address: str) -> None:
+    """Remove email and IP failure records after successful authentication."""
+    normalized_email = email.strip().lower()
+
+    identifiers = {
+        LoginThrottle.Scope.EMAIL: normalized_email,
+        LoginThrottle.Scope.IP: ip_address,
+    }
+
+    # Keep the same deterministic order used by record_failed_login.
+    for scope in (
+        LoginThrottle.Scope.EMAIL,
+        LoginThrottle.Scope.IP,
+    ):
+        digest = _get_identifier_digest(scope, identifiers[scope])
+
+        LoginThrottle.objects.filter(
+            scope=scope,
+            key_digest=digest,
+        ).delete()

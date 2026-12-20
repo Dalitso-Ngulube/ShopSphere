@@ -54,3 +54,18 @@ CACHES = {
         "KEY_PREFIX": "shopsphere",
     }
 }
+
+REFRESH_TOKEN_COOKIE_SECURE = True
+
+REFRESH_TOKEN_ALLOWED_ORIGINS = base.env.list(
+    "REFRESH_TOKEN_ALLOWED_ORIGINS",
+    default=[],
+)
+
+if not REFRESH_TOKEN_ALLOWED_ORIGINS:
+    raise ImproperlyConfigured("REFRESH_TOKEN_ALLOWED_ORIGINS must contain at least one origin.")
+
+if any(not origin.startswith("https://") for origin in REFRESH_TOKEN_ALLOWED_ORIGINS):
+    raise ImproperlyConfigured("All production refresh-token origins must use HTTPS.")
+
+CORS_ALLOWED_ORIGINS = REFRESH_TOKEN_ALLOWED_ORIGINS

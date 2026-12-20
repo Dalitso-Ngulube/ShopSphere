@@ -7,6 +7,7 @@ from django.utils import timezone
 from apps.accounts.models import LoginThrottle
 from apps.accounts.services.login_throttle import (
     _get_identifier_digest,
+    clear_login_throttle,
     is_login_throttled,
     record_failed_login,
 )
@@ -172,3 +173,73 @@ def test_weak_hash_key_raises_configuration_error(settings):
 
     with pytest.raises(ImproperlyConfigured, match="LOGIN_THROTTLE_HASH_KEY"):
         _get_identifier_digest(LoginThrottle.Scope.EMAIL, EMAIL)
+
+
+@pytest.mark.django_db
+def test_successful_login_clears_email_and_ip_records(throttle_settings):
+    record_failed_login(EMAIL, IP_ADDRESS)
+    record_failed_login(EMAIL, IP_ADDRESS)
+
+    assert LoginThrottle.objects.count() == 2
+
+    clear_login_throttle(EMAIL, IP_ADDRESS)
+
+    assert LoginThrottle.objects.count() == 0
+    assert not is_login_throttled(EMAIL, IP_ADDRESS)
+
+
+@pytest.mark.django_db
+def test_clear_login_throttle_only_removes_matching_identifiers(throttle_settings):
+    record_failed_login(EMAIL, IP_ADDRESS)
+    record_failed_login("another@example.com", "192.0.2.11")
+
+    clear_login_throttle(EMAIL, IP_ADDRESS)
+
+    remaining_records = LoginThrottle.objects.all()
+
+    assert remaining_records.count() == 2
+    assert set(remaining_records.values_list("scope", flat=True)) == {
+        LoginThrottle.Scope.EMAIL,
+        LoginThrottle.Scope.IP,
+    }
+
+    assert (
+        is_login_throttled(
+            "another@example.com",
+            "192.0.2.11",
+        )
+        is False
+    )
+
+
+@pytest.mark.django_db
+def test_clear_login_throttle_handles_missing_records(throttle_settings):
+    clear_login_throttle(EMAIL, IP_ADDRESS)
+
+    assert LoginThrottle.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_clear_login_throttle_normalizes_email(throttle_settings):
+    record_failed_login(EMAIL, IP_ADDRESS)
+
+    clear_login_throttle("  CUSTOMER@EXAMPLE.COM  ", IP_ADDRESS)
+
+    assert LoginThrottle.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_failed_attempts_start_fresh_after_successful_login(throttle_settings):
+    for _ in range(4):
+        record_failed_login(EMAIL, IP_ADDRESS)
+
+    clear_login_throttle(EMAIL, IP_ADDRESS)
+
+    record_failed_login(EMAIL, IP_ADDRESS)
+
+    email_throttle = LoginThrottle.objects.get(
+        scope=LoginThrottle.Scope.EMAIL,
+    )
+
+    assert email_throttle.failed_attempts == 1
+    assert email_throttle.locked_until is None
