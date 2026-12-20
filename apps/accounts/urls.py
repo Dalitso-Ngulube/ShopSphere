@@ -4,6 +4,8 @@ from apps.accounts.views import (
     EmailVerificationView,
     LoginView,
     LogoutView,
+    PasswordResetConfirmView,
+    PasswordResetRequestView,
     RefreshTokenView,
     RegistrationView,
 )
@@ -20,6 +22,16 @@ urlpatterns = [
         "verify-email/",
         EmailVerificationView.as_view(),
         name="verify_email",
+    ),
+    path(
+        "password-reset/",
+        PasswordResetRequestView.as_view(),
+        name="password_reset",
+    ),
+    path(
+        "password-reset/confirm/",
+        PasswordResetConfirmView.as_view(),
+        name="password_reset_confirm",
     ),
     path(
         "login/",

@@ -9,6 +9,8 @@ from rest_framework.views import APIView
 from apps.accounts.serializers import (
     EmailVerificationSerializer,
     LoginSerializer,
+    PasswordResetConfirmSerializer,
+    PasswordResetRequestSerializer,
     RegistrationSerializer,
 )
 from apps.accounts.services.authentication import (
@@ -17,6 +19,11 @@ from apps.accounts.services.authentication import (
     authenticate_customer,
 )
 from apps.accounts.services.email_verification import verify_email_token
+from apps.accounts.services.password_reset import (
+    PasswordResetError,
+    confirm_password_reset,
+    request_password_reset,
+)
 from apps.accounts.services.registration import (
     RegistrationEmailDeliveryError,
     RegistrationError,
@@ -96,6 +103,57 @@ class RegistrationView(APIView):
                 "email": user.email,
             },
             status=status.HTTP_201_CREATED,
+        )
+
+
+class PasswordResetRequestView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_scope = "password_reset"
+
+    def post(self, request):
+        serializer = PasswordResetRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        request_password_reset(
+            serializer.validated_data["email"],
+        )
+
+        # Deliberately identical for existing and nonexistent accounts.
+        return Response(
+            {
+                "detail": (
+                    "If an account exists with that email address, "
+                    "password-reset instructions will be sent."
+                )
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class PasswordResetConfirmView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_scope = "password_reset_confirm"
+
+    def post(self, request):
+        serializer = PasswordResetConfirmSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        try:
+            confirm_password_reset(
+                token=serializer.validated_data["token"],
+                new_password=serializer.validated_data["new_password"],
+            )
+        except PasswordResetError as exc:
+            return Response(
+                {"detail": exc.args[0]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        return Response(
+            {"detail": "Your password has been reset successfully."},
+            status=status.HTTP_200_OK,
         )
 
 

@@ -89,12 +89,17 @@ def issue_token_pair(user: User) -> IssuedTokenPair:
     Issue an access/refresh token pair.
 
     A new token family is created for each login.
+
+    Locking the user row prevents token issuance from racing with
+    account security operations such as password reset.
     """
-    if not user.is_active or not user.is_email_verified:
+    locked_user = User.objects.select_for_update().get(pk=user.pk)
+
+    if not locked_user.is_active or not locked_user.is_email_verified:
         raise ValueError("Only active, verified users can receive tokens.")
 
     return _create_token_pair(
-        user=user,
+        user=locked_user,
         family_id=uuid.uuid4(),
     )
 
@@ -310,3 +315,39 @@ def revoke_refresh_token(raw_token: str) -> None:
     )
 
     _blacklist_family_tokens(claims["family_id"])
+
+
+@transaction.atomic
+def revoke_all_user_refresh_sessions(user: User) -> None:
+    """
+    Revoke every refresh-token session belonging to a user.
+
+    Unlike revoke_refresh_token(), this operation affects every login
+    session belonging to the account.
+    """
+    sessions = list(
+        RefreshTokenSession.objects.select_for_update()
+        .filter(user=user, revoked_at__isnull=True)
+        .order_by("jti")
+    )
+
+    if not sessions:
+        return
+
+    now = timezone.now()
+
+    RefreshTokenSession.objects.filter(
+        pk__in=[session.pk for session in sessions],
+        revoked_at__isnull=True,
+    ).update(revoked_at=now)
+
+    session_jtis = [session.jti for session in sessions]
+
+    outstanding_tokens = OutstandingToken.objects.filter(
+        jti__in=session_jtis,
+    )
+
+    for outstanding_token in outstanding_tokens.iterator():
+        BlacklistedToken.objects.get_or_create(
+            token=outstanding_token,
+        )

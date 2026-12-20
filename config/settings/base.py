@@ -109,6 +109,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 DEFAULT_FROM_EMAIL = "noreply@shopsphere.local"
 EMAIL_VERIFICATION_TOKEN_TTL = 60 * 60 * 24
+PASSWORD_RESET_TOKEN_TTL = 30 * 60
 
 # Login throttling
 LOGIN_THROTTLE_WINDOW_SECONDS = 15 * 60
@@ -139,6 +140,8 @@ REST_FRAMEWORK = {
         "registration": "5/hour",
         "email_verification": "10/hour",
         "refresh": "60/hour",
+        "password_reset": "5/hour",
+        "password_reset_confirm": "10/hour",
     },
 }
 
