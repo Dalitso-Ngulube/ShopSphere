@@ -65,6 +65,10 @@ class User(AbstractBaseUser, PermissionsMixin):
     class Meta:
         db_table = "accounts_user"
         ordering = ["-date_joined", "-id"]
+        permissions = [
+            ("manage_inventory", "Can manage inventory"),
+            ("manage_orders", "Can manage orders"),
+        ]
         constraints = [
             models.UniqueConstraint(
                 Lower("email"),
