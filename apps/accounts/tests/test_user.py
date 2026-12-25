@@ -3,6 +3,7 @@ import uuid
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.test import TestCase
+from django.utils import timezone
 
 
 class UserModelTests(TestCase):
@@ -110,3 +111,67 @@ class UserModelTests(TestCase):
             self.User.objects.create_superuser(
                 email="admin@example.com",
             )
+
+    def test_unverified_phone_numbers_can_be_duplicated(self):
+        first = self.User.objects.create_user(
+            email="first@example.com",
+            password="SecureTestPassword123!",
+            phone_e164="+260971234567",
+        )
+
+        second = self.User.objects.create_user(
+            email="second@example.com",
+            password="SecureTestPassword123!",
+            phone_e164="+260971234567",
+        )
+
+        self.assertEqual(first.phone_e164, second.phone_e164)
+        self.assertIsNone(first.phone_verified_at)
+        self.assertIsNone(second.phone_verified_at)
+
+    def test_verified_phone_number_must_be_unique(self):
+        verified_at = timezone.now()
+
+        self.User.objects.create_user(
+            email="first@example.com",
+            password="SecureTestPassword123!",
+            phone_e164="+260971234567",
+            phone_verified_at=verified_at,
+        )
+
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            self.User.objects.create_user(
+                email="second@example.com",
+                password="SecureTestPassword123!",
+                phone_e164="+260971234567",
+                phone_verified_at=verified_at,
+            )
+
+    def test_invalid_user_phone_format_is_rejected(self):
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            self.User.objects.create_user(
+                email="invalid@example.com",
+                password="SecureTestPassword123!",
+                phone_e164="0971234567",
+            )
+
+    def test_verified_phone_requires_phone_number(self):
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            self.User.objects.create_user(
+                email="invalid@example.com",
+                password="SecureTestPassword123!",
+                phone_verified_at=timezone.now(),
+            )
+
+    def test_valid_verified_phone_number_is_accepted(self):
+        verified_at = timezone.now()
+
+        user = self.User.objects.create_user(
+            email="verified@example.com",
+            password="SecureTestPassword123!",
+            phone_e164="+260971234567",
+            phone_verified_at=verified_at,
+        )
+
+        self.assertEqual(user.phone_e164, "+260971234567")
+        self.assertEqual(user.phone_verified_at, verified_at)

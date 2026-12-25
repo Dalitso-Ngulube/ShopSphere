@@ -100,11 +100,14 @@ def request_password_reset(email: str) -> None:
 
     raw_token = _issue_password_reset_token(user)
 
+    profile = getattr(user, "profile", None)
+    first_name = profile.first_name if profile else "there"
+
     message = EmailMessage(
         recipient=user.email,
         subject="Reset your ShopSphere password",
         body_text=(
-            f"Hello {user.first_name or 'there'},\n\n"
+            f"Hello {first_name},\n\n"
             "We received a request to reset your ShopSphere password.\n\n"
             "Use the following link token to reset your password:\n\n"
             f"{raw_token}\n\n"

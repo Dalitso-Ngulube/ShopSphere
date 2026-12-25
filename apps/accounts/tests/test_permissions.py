@@ -7,10 +7,13 @@ from apps.accounts.permissions import (
     HasInventoryPermission,
     HasOrderPermission,
 )
+from apps.accounts.services.roles import ensure_initial_roles
 
 
 class DjangoPermissionTests(TestCase):
     def setUp(self):
+        ensure_initial_roles()
+
         self.User = get_user_model()
         self.factory = RequestFactory()
 

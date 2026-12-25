@@ -3,7 +3,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
 
-from apps.accounts.models import User
+from apps.accounts.models import CustomerProfile, User
 from apps.accounts.services.email_verification import (
     get_email_verification_token_ttl,
     issue_email_verification_token,
@@ -29,7 +29,8 @@ def register_customer(
     """
     Register an inactive customer and send an email verification token.
 
-    The account and token are committed before email delivery is attempted.
+    The account, customer profile, and token are committed before
+    email delivery is attempted.
     """
     if not isinstance(email, str) or not email.strip():
         raise RegistrationError("A valid email address is required.")
@@ -47,10 +48,11 @@ def register_customer(
     if not isinstance(first_name, str) or not isinstance(last_name, str):
         raise RegistrationError("First and last names must be text.")
 
+    normalized_first_name = first_name.strip()
+    normalized_last_name = last_name.strip()
+
     user_for_validation = User(
         email=normalized_email,
-        first_name=first_name.strip(),
-        last_name=last_name.strip(),
     )
 
     try:
@@ -63,9 +65,13 @@ def register_customer(
             user = User.objects.create_user(
                 email=normalized_email,
                 password=password,
-                first_name=first_name.strip(),
-                last_name=last_name.strip(),
                 is_active=False,
+            )
+
+            profile = CustomerProfile.objects.create(
+                user=user,
+                first_name=normalized_first_name,
+                last_name=normalized_last_name,
             )
 
             raw_token = issue_email_verification_token(user)
@@ -80,7 +86,7 @@ def register_customer(
         recipient=user.email,
         subject="Verify your ShopSphere email address",
         body_text=(
-            f"Hello {user.first_name or 'there'},\n\n"
+            f"Hello {profile.first_name or 'there'},\n\n"
             "Thank you for registering with ShopSphere.\n\n"
             "Use the verification code below to verify your email address:\n\n"
             f"{raw_token}\n\n"
